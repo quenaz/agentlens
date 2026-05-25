@@ -1,5 +1,7 @@
 # AgentLens
 
+![AgentLens screenshot](pictures/agentlens.png)
+
 **Better Agentic Engineering: Analyze your AI coding assistant usage — any harness, one dashboard.**
 
 A multi-user web application that ingests AI coding assistant session logs (Kiro CLI), extracts metrics, detects 45 anti-patterns, computes practice scores, tracks gamification, and provides actionable coaching insights — for developers, testers, and their managers.
