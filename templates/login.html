@@ -1,0 +1,95 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentLens — Login</title>
+    <style>
+        :root{--bg:#0f1419;--panel:#1a1f2e;--border:#2d3748;--text:#e7e9ea;--muted:#6b7280;--accent:#60a5fa}
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);display:flex;align-items:center;justify-content:center;min-height:100vh}
+        .login-box{background:var(--panel);border:1px solid var(--border);border-radius:12px;padding:2rem;width:340px}
+        .login-box h1{font-size:1.2rem;color:var(--accent);margin-bottom:.3rem;text-align:center}
+        .login-box .sub{font-size:.75rem;color:var(--muted);text-align:center;margin-bottom:1.5rem}
+        .field{margin-bottom:1rem}
+        .field label{display:block;font-size:.7rem;color:var(--muted);margin-bottom:.3rem;text-transform:uppercase;letter-spacing:.03em}
+        .field input{width:100%;background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.5rem .7rem;border-radius:6px;font-size:.85rem}
+        .field input:focus{outline:none;border-color:var(--accent)}
+        .btn{width:100%;border:none;padding:.6rem;border-radius:6px;cursor:pointer;font-size:.85rem;font-weight:600;color:white;background:#3b82f6;margin-top:.5rem}
+        .btn:hover{background:#2563eb}
+        .error{background:#450a0a;border:1px solid #dc2626;color:#fca5a5;padding:.4rem .6rem;border-radius:5px;font-size:.75rem;margin-bottom:1rem;display:none}
+        .change-pw{display:none}
+        .change-pw .field input{margin-bottom:0}
+    </style>
+</head>
+<body>
+<div class="login-box">
+    <h1>🔍 AgentLens</h1>
+    <p class="sub">Sign in to continue</p>
+    <div class="error" id="error"></div>
+
+    <!-- Login form -->
+    <div id="login-form">
+        <div class="field">
+            <label>Username</label>
+            <input type="text" id="username" autocomplete="username" autofocus>
+        </div>
+        <div class="field">
+            <label>Password</label>
+            <input type="password" id="password" autocomplete="current-password">
+        </div>
+        <button class="btn" onclick="doLogin()">Sign In</button>
+    </div>
+
+    <!-- Change password form (shown on first login) -->
+    <div id="change-pw-form" class="change-pw">
+        <p class="sub" style="color:#f59e0b;margin-bottom:1rem">You must change your password before continuing.</p>
+        <div class="field">
+            <label>New Password</label>
+            <input type="password" id="new-pw" autocomplete="new-password">
+        </div>
+        <div class="field">
+            <label>Confirm Password</label>
+            <input type="password" id="confirm-pw" autocomplete="new-password">
+        </div>
+        <button class="btn" onclick="doChangePassword()">Change Password</button>
+    </div>
+</div>
+
+<script>
+function showError(msg){const e=document.getElementById('error');e.textContent=msg;e.style.display='block';}
+function hideError(){document.getElementById('error').style.display='none';}
+
+async function doLogin(){
+    hideError();
+    const username=document.getElementById('username').value.trim();
+    const password=document.getElementById('password').value;
+    if(!username||!password){showError('Enter username and password.');return;}
+    const r=await fetch('/api/auth/login',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password})});
+    const data=await r.json();
+    if(!r.ok){showError(data.error||'Login failed');return;}
+    if(data.must_change_password){
+        document.getElementById('login-form').style.display='none';
+        document.getElementById('change-pw-form').style.display='block';
+    } else {
+        window.location.href='/';
+    }
+}
+
+async function doChangePassword(){
+    hideError();
+    const pw=document.getElementById('new-pw').value;
+    const confirm=document.getElementById('confirm-pw').value;
+    if(!pw||pw.length<6){showError('Password must be at least 6 characters.');return;}
+    if(pw!==confirm){showError('Passwords do not match.');return;}
+    const r=await fetch('/api/auth/change-password',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({new_password:pw})});
+    const data=await r.json();
+    if(!r.ok){showError(data.error||'Failed');return;}
+    window.location.href='/';
+}
+
+document.getElementById('password').addEventListener('keyup',e=>{if(e.key==='Enter')doLogin();});
+document.getElementById('confirm-pw').addEventListener('keyup',e=>{if(e.key==='Enter')doChangePassword();});
+</script>
+</body>
+</html>

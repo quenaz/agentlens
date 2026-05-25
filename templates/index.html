@@ -1,0 +1,804 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>AgentLens</title>
+    <script src="https://cdn.jsdelivr.net/npm/chart.js@4.4.7/dist/chart.umd.min.js"></script>
+    <style>
+        :root{--bg:#0f1419;--panel:#1a1f2e;--border:#2d3748;--text:#e7e9ea;--muted:#6b7280;--accent:#60a5fa}
+        *{margin:0;padding:0;box-sizing:border-box}
+        body{font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',sans-serif;background:var(--bg);color:var(--text);font-size:14px}
+        .header{background:var(--panel);padding:.7rem 1.5rem;border-bottom:1px solid var(--border);display:flex;justify-content:space-between;align-items:center}
+        .header h1{font-size:1.2rem;color:var(--accent)}
+        .header-right{display:flex;gap:.5rem;align-items:center}
+        .btn{border:none;padding:.35rem .7rem;border-radius:5px;cursor:pointer;font-size:.75rem;color:white}
+        .btn-p{background:#3b82f6}.btn-p:hover{background:#2563eb}
+        .btn-s{background:#374151}.btn-s:hover{background:#4b5563}
+        #status{font-size:.7rem;color:var(--muted)}
+        .container{max-width:1440px;margin:0 auto;padding:1rem}
+        .tabs{display:flex;gap:.3rem;margin-bottom:1rem}
+        .tab{padding:.4rem .8rem;border-radius:5px;cursor:pointer;font-size:.75rem;color:var(--muted);background:var(--panel);border:1px solid var(--border)}
+        .tab.active{color:var(--accent);border-color:var(--accent)}
+        .search-bar{margin-bottom:.8rem;display:flex;gap:.4rem}
+        .search-bar input,.search-bar select{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem}
+        .search-bar input{width:180px}
+        .cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(140px,1fr));gap:.6rem;margin-bottom:1rem}
+        .card{background:var(--panel);border-radius:8px;padding:.8rem;border:1px solid var(--border)}
+        .card .l{font-size:.65rem;color:var(--muted);text-transform:uppercase;letter-spacing:.04em}
+        .card .v{font-size:1.4rem;font-weight:700;margin-top:.15rem}
+        .card .s{font-size:.6rem;color:var(--muted);margin-top:.1rem}
+        .tip{position:relative;display:inline-block;margin-left:.3rem;cursor:help}
+        .tip::after{content:attr(data-tip);position:absolute;bottom:120%;left:50%;transform:translateX(-50%);background:#1f2937;color:#e5e7eb;padding:.5rem .7rem;border-radius:6px;font-size:.7rem;line-height:1.4;width:220px;text-align:left;opacity:0;pointer-events:none;transition:opacity .2s;z-index:50;border:1px solid var(--border);font-weight:normal;text-transform:none;letter-spacing:normal}
+        .tip:hover::after{opacity:1}
+        .grid2{display:grid;grid-template-columns:5fr 2fr;gap:1rem;margin-bottom:1rem}
+        .grid4{display:grid;grid-template-columns:1fr 1fr 1fr 1fr 1fr;gap:.8rem;margin-bottom:1rem}
+        .panel{background:var(--panel);border-radius:8px;padding:1rem;border:1px solid var(--border)}
+        .panel h3{font-size:.8rem;color:var(--muted);margin-bottom:.6rem}
+        .insight{padding:.4rem .6rem;margin-bottom:.25rem;border-radius:4px;font-size:.73rem;line-height:1.3}
+        .insight.warning{background:#422006;border-left:3px solid #f59e0b}
+        .insight.info{background:#0c1929;border-left:3px solid #3b82f6}
+        .insight.achievement{background:#052e16;border-left:3px solid #22c55e}
+        .trow{display:grid;grid-template-columns:75px 50px 1fr 50px 35px 35px 40px 35px;gap:.2rem;padding:.3rem 0;border-bottom:1px solid #1f2937;font-size:.72rem;align-items:center;cursor:pointer}
+        .trow:hover{background:#1f2937}.trow.hdr{color:var(--muted);font-weight:600;cursor:default}.trow.hdr:hover{background:transparent}
+        .ttitle{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+        .badge{display:inline-block;padding:.05rem .3rem;border-radius:3px;font-size:.58rem;font-weight:600}
+        .badge-database{background:#1e1b4b;color:#a78bfa}.badge-batch{background:#172554;color:#60a5fa}
+        .badge-config{background:#1c1917;color:#a8a29e}.badge-testing{background:#052e16;color:#4ade80}
+        .badge-cms{background:#4a1d96;color:#c4b5fd}.badge-general{background:#1f2937;color:#9ca3af}
+        .badge-container{background:#0c4a6e;color:#7dd3fc}.badge-tooling{background:#422006;color:#fbbf24}
+        .domain-bar{display:flex;height:18px;border-radius:4px;overflow:hidden;margin-top:.3rem}
+        .domain-bar div{display:flex;align-items:center;justify-content:center;font-size:.55rem;font-weight:600}
+        .score-badge{display:inline-block;padding:.1rem .4rem;border-radius:4px;font-size:.65rem;font-weight:700}
+        .score-high{background:#052e16;color:#4ade80}.score-mid{background:#422006;color:#fbbf24}.score-low{background:#450a0a;color:#f87171}
+        canvas{max-height:160px}
+        .modal-overlay{display:none;position:fixed;top:0;left:0;right:0;bottom:0;background:rgba(0,0,0,.7);z-index:100;align-items:center;justify-content:center}
+        .modal-overlay.active{display:flex}
+        .modal{background:var(--panel);border-radius:10px;padding:1.2rem;max-width:750px;width:92%;max-height:82vh;overflow-y:auto;border:1px solid var(--border)}
+        .modal h2{font-size:1rem;color:var(--accent);margin-bottom:.6rem}
+        .modal .close{float:right;cursor:pointer;color:var(--muted);font-size:1.1rem}
+        .turn-item{padding:.2rem 0;border-bottom:1px solid #1f2937;display:flex;gap:.3rem;font-size:.72rem}
+        .turn-item .seq{color:var(--muted);min-width:25px}.turn-item .type{min-width:40px}
+        .turn-item.tool .type{color:#22c55e}.turn-item.user .type{color:#60a5fa}
+        .sl{font-size:.65rem;color:var(--muted);text-transform:uppercase;margin:.6rem 0 .2rem;letter-spacing:.03em}
+        .skill-item{padding:.3rem .5rem;margin-bottom:.2rem;background:#1f2937;border-radius:4px;font-size:.72rem}
+        .code-bar{display:flex;gap:.3rem;flex-wrap:wrap;margin-top:.3rem}
+        .code-tag{padding:.15rem .4rem;border-radius:3px;font-size:.6rem;background:#172554;color:#93c5fd}
+        .page{display:none}.page.active{display:block}
+        .streak-cards{display:flex;gap:.6rem;flex-wrap:wrap}
+        .streak-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:.7rem 1rem;display:flex;align-items:center;gap:.5rem}
+        .streak-card .fire{font-size:1.3rem}
+        .streak-card .num{font-size:1.4rem;font-weight:700;color:#f59e0b}
+        .streak-card .lbl{font-size:.7rem;color:var(--muted)}
+        .streak-card .best{font-size:.6rem;color:var(--muted)}
+        .challenge-card{background:linear-gradient(135deg,#1e1b4b,#1a1f2e);border:1px solid #4338ca;border-radius:10px;padding:1rem 1.2rem;display:flex;align-items:center;gap:1rem}
+        .challenge-card .icon{font-size:1.8rem}
+        .challenge-card .text{font-size:.85rem;font-weight:500}
+        .challenge-card .sub{font-size:.7rem;color:var(--muted);margin-top:.2rem}
+        .badges-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(200px,1fr));gap:.8rem}
+        .badge-card{background:var(--panel);border:1px solid var(--border);border-radius:8px;padding:.8rem;text-align:center;transition:transform .2s}
+        .badge-card:hover{transform:scale(1.03)}
+        .badge-card.locked{opacity:.35;filter:grayscale(1)}
+        .badge-card .icon{font-size:2rem;margin-bottom:.3rem}
+        .badge-card .name{font-size:.8rem;font-weight:600;margin-bottom:.2rem}
+        .badge-card .desc{font-size:.65rem;color:var(--muted)}
+        .badge-card .date{font-size:.6rem;color:#22c55e;margin-top:.3rem}
+        @media(max-width:1000px){.grid2{grid-template-columns:1fr}.grid4{grid-template-columns:1fr 1fr}}
+        .date-filter{display:flex;gap:.3rem;align-items:center}
+        .dfbtn{border:1px solid var(--border);background:var(--panel);color:var(--muted);padding:.25rem .5rem;border-radius:4px;cursor:pointer;font-size:.7rem}
+        .dfbtn.active{color:var(--accent);border-color:var(--accent)}
+        .dfbtn:hover{color:var(--text)}
+        .date-filter input[type="date"]{background:var(--panel);border:1px solid var(--border);color:var(--text);padding:.2rem .4rem;border-radius:4px;font-size:.65rem;width:115px}
+    </style>
+</head>
+<body>
+<div class="header">
+    <h1>🔍 AgentLens</h1>
+    <div class="header-right">
+        <div class="date-filter">
+            <button class="dfbtn" data-days="7">7d</button>
+            <button class="dfbtn active" data-days="30">30d</button>
+            <button class="dfbtn" data-days="90">90d</button>
+            <button class="dfbtn" data-days="0">All</button>
+            <input type="date" id="date-from" title="From">
+            <input type="date" id="date-to" title="To">
+            <select id="view-as" style="display:none;background:var(--panel);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;border-radius:4px;font-size:.7rem" onchange="onViewAsChange()" title="View as user/team">
+                <option value="">All users</option>
+            </select>
+        </div>
+        <span id="status">Loading...</span>
+        <span id="user-info" style="font-size:.7rem;color:var(--muted)"></span>
+        <span id="last-sync" style="font-size:.65rem;color:var(--muted)" title="Last data submission time"></span>
+        <button class="btn btn-s" id="copy-key-btn" title="Copy your API key" onclick="copyApiKey()" style="display:none">🔑</button>
+        <button class="btn btn-s" onclick="refreshDashboard()" title="Refresh data">⟳</button>
+        <button class="btn btn-s" onclick="window.open('/api/export')" title="Export weekly report">📄</button>
+        <button class="btn btn-s" onclick="doLogout()" title="Logout">🚪</button>
+    </div>
+</div>
+<div class="container">
+    <div class="tabs">
+        <div class="tab active" onclick="showPage('overview')">Overview</div>
+        <div class="tab" onclick="showPage('daily')">Daily</div>
+        <div class="tab" onclick="showPage('code')">Code</div>
+        <div class="tab" onclick="showPage('skills')">Skills</div>
+        <div class="tab" onclick="showPage('achievements')">🏆 Achievements</div>
+        <div class="tab" id="tab-team" style="display:none" onclick="showPage('team')">👥 Team</div>
+        <div class="tab" id="tab-admin" style="display:none" onclick="showPage('admin')">⚙ Admin</div>
+    </div>
+
+    <!-- OVERVIEW PAGE -->
+    <div class="page active" id="page-overview">
+        <div class="search-bar">
+            <input type="text" id="search-input" placeholder="Search..." onkeyup="if(event.key==='Enter')doSearch()">
+            <select id="domain-filter" onchange="doSearch()">
+                <option value="">All</option><option value="database">database</option><option value="batch">batch</option>
+                <option value="config">config</option><option value="testing">testing</option><option value="cms">cms</option>
+                <option value="tooling">tooling</option><option value="general">general</option>
+            </select>
+        </div>
+        <div class="cards" id="summary-cards"></div>
+        <div style="display:grid;grid-template-columns:1fr 1fr 1fr;gap:.8rem;margin-bottom:.8rem">
+            <div class="panel"><h3>Score <span class="tip" data-tip="Practice score trend over time. Green line going up = improving AI collaboration skills.">ⓘ</span></h3><canvas id="scoreChart"></canvas></div>
+            <div class="panel"><h3>Duration <span class="tip" data-tip="Session duration in minutes. Shorter sessions that achieve the goal = better task scoping.">ⓘ</span></h3><canvas id="durChart"></canvas></div>
+            <div class="panel"><h3>Tools <span class="tip" data-tip="Number of tool calls per session. More tools = AI reading code and making changes vs just chatting.">ⓘ</span></h3><canvas id="toolChart"></canvas></div>
+        </div>
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:.8rem;margin-bottom:1rem">
+            <div class="panel"><h3>Context% <span class="tip" data-tip="Context window usage. Stay below 50% for best results. Above 70% the AI starts forgetting earlier conversation.">ⓘ</span></h3><canvas id="ctxChart"></canvas></div>
+            <div class="panel"><h3>Autonomy <span class="tip" data-tip="How independently the AI works (% of turns that are tool calls vs user messages). Higher = better delegation.">ⓘ</span></h3><canvas id="autoChart"></canvas></div>
+        </div>
+        <div class="grid2">
+            <div class="panel"><h3>Sessions</h3><div id="timeline" style="max-height:380px;overflow-y:auto"></div></div>
+            <div class="panel"><h3>Insights</h3><div id="insights" style="max-height:300px;overflow-y:auto"></div><div class="sl">Domains</div><div id="domains"></div></div>
+        </div>
+    </div>
+
+    <!-- DAILY PAGE -->
+    <div class="page" id="page-daily">
+        <div class="panel"><h3>Daily Activity <span class="tip" data-tip="Sessions per day (bars) with average practice score overlay (green line). Helps identify productive days and patterns.">ⓘ</span></h3><canvas id="dailyChart" style="max-height:250px"></canvas></div>
+        <div id="daily-table" style="margin-top:1rem"></div>
+    </div>
+
+    <!-- CODE PAGE -->
+    <div class="page" id="page-code">
+        <div class="cards" id="code-cards"></div>
+        <div class="grid2">
+            <div class="panel"><h3>By Language <span class="tip" data-tip="Breakdown of AI-generated code by programming language. Detected from code blocks in assistant responses.">ⓘ</span></h3><canvas id="langChart"></canvas></div>
+            <div class="panel"><h3>By Domain <span class="tip" data-tip="Code output grouped by work domain (database, batch, testing, etc). Shows where AI generates the most code.">ⓘ</span></h3><canvas id="codeDomainChart"></canvas></div>
+        </div>
+    </div>
+
+    <!-- SKILLS PAGE -->
+    <div class="page" id="page-skills">
+        <div class="panel"><h3>Discovered Reusable Patterns <span class="tip" data-tip="Prompts that appear 3+ times across sessions. These repetitive tasks are candidates for automation: custom commands, templates, or agent instructions.">ⓘ</span></h3><div id="skills-list"></div></div>
+    </div>
+
+    <!-- ACHIEVEMENTS PAGE -->
+    <div class="page" id="page-achievements">
+        <div id="streak-bar" style="margin-bottom:1rem"></div>
+        <div id="challenge-box" style="margin-bottom:1rem"></div>
+        <div class="panel"><h3>Badges <span class="tip" data-tip="Achievements unlocked by consistent good practices. Each badge has specific criteria based on your session history.">ⓘ</span></h3><div id="badges-grid"></div></div>
+    </div>
+
+    <!-- TEAM PAGE (manager/admin) -->
+    <div class="page" id="page-team">
+        <div class="cards" id="team-summary-cards"></div>
+        <div class="panel" style="margin-bottom:1rem">
+            <h3>Team Members</h3>
+            <div id="team-users-list"></div>
+        </div>
+        <div class="panel" id="team-add-user-panel">
+            <h3>Add User to Team</h3>
+            <div style="display:flex;gap:.4rem;align-items:center;margin-top:.5rem">
+                <select id="new-team-user-team" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem"></select>
+                <input type="text" id="new-team-user" placeholder="Username" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem">
+                <input type="password" id="new-team-user-pw" placeholder="Temp password" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem">
+                <button class="btn btn-p" onclick="createTeamUser()">+ Add</button>
+            </div>
+            <div id="team-user-result" style="font-size:.7rem;margin-top:.3rem;color:var(--muted)"></div>
+        </div>
+    </div>
+
+    <!-- ADMIN PAGE -->
+    <div class="page" id="page-admin">
+        <div style="display:grid;grid-template-columns:1fr 1fr;gap:1rem;margin-bottom:1rem">
+            <div class="panel">
+                <h3>Teams</h3>
+                <div id="admin-teams-list"></div>
+                <div style="display:flex;gap:.4rem;margin-top:.5rem">
+                    <input type="text" id="new-team-name" placeholder="Team name" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem">
+                    <button class="btn btn-p" onclick="createTeam()">+ Create</button>
+                </div>
+            </div>
+            <div class="panel">
+                <h3>Create User</h3>
+                <div style="display:flex;flex-direction:column;gap:.4rem;margin-top:.3rem">
+                    <input type="text" id="admin-new-user" placeholder="Username" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem">
+                    <select id="admin-new-role" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem">
+                        <option value="user">User</option><option value="manager">Manager</option>
+                    </select>
+                    <select id="admin-new-team" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem"></select>
+                    <input type="password" id="admin-new-pw" placeholder="Temp password" value="changeme" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.35rem .6rem;border-radius:5px;font-size:.75rem">
+                    <button class="btn btn-p" onclick="adminCreateUser()">+ Create User</button>
+                </div>
+                <div id="admin-user-result" style="font-size:.7rem;margin-top:.3rem;color:var(--muted)"></div>
+            </div>
+        </div>
+        <div class="panel" style="margin-bottom:1rem">
+            <h3>All Users</h3>
+            <div style="display:flex;gap:.4rem;margin-bottom:.5rem">
+                <input type="text" id="admin-filter-user" placeholder="Filter username" oninput="filterAdminUsers()" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.25rem .5rem;border-radius:4px;font-size:.7rem;flex:1">
+                <select id="admin-filter-role" onchange="filterAdminUsers()" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;border-radius:4px;font-size:.7rem"><option value="">All roles</option><option value="admin">admin</option><option value="manager">manager</option><option value="user">user</option></select>
+                <select id="admin-filter-team" onchange="filterAdminUsers()" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;border-radius:4px;font-size:.7rem"><option value="">All teams</option></select>
+                <select id="admin-filter-active" onchange="filterAdminUsers()" style="background:var(--bg);border:1px solid var(--border);color:var(--text);padding:.25rem .4rem;border-radius:4px;font-size:.7rem"><option value="">All</option><option value="true">Active</option><option value="false">Inactive</option></select>
+            </div>
+            <div id="admin-users-list"></div>
+        </div>
+        <div class="panel">
+            <h3>Audit Log</h3>
+            <div id="admin-audit-log" style="max-height:300px;overflow-y:auto"></div>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="modal" onclick="if(event.target===this)closeModal()">
+    <div class="modal"><span class="close" onclick="closeModal()">✕</span><h2 id="modal-title"></h2><div id="modal-content"></div></div>
+</div>
+
+<div class="modal-overlay" id="badge-modal" onclick="if(event.target===this)closeBadgeModal()">
+    <div class="modal" style="max-width:340px;text-align:center;padding:1.5rem">
+        <div style="font-size:3rem;margin-bottom:.6rem" id="badge-modal-icon"></div>
+        <h2 style="color:var(--text);font-size:1rem;margin-bottom:.4rem">🎉 Badge Unlocked!</h2>
+        <p style="color:var(--accent);font-size:1.1rem;font-weight:600;margin-bottom:.3rem" id="badge-modal-name"></p>
+        <p style="color:var(--muted);font-size:.8rem;margin-bottom:1.2rem" id="badge-modal-desc"></p>
+        <button class="btn btn-p" style="padding:.45rem 1.5rem;font-size:.8rem" onclick="closeBadgeModal()">Nice!</button>
+    </div>
+</div>
+
+<div class="modal-overlay" id="logout-modal" onclick="if(event.target===this)closeLogoutModal()">
+    <div class="modal" style="max-width:340px;text-align:center;padding:1.5rem">
+        <div style="font-size:2rem;margin-bottom:.6rem">🚪</div>
+        <h2 style="color:var(--text);font-size:1rem;margin-bottom:.4rem">Logout</h2>
+        <p style="color:var(--muted);font-size:.8rem;margin-bottom:1.2rem">Are you sure you want to end your session?</p>
+        <div style="display:flex;gap:.6rem;justify-content:center">
+            <button class="btn btn-s" style="padding:.45rem 1.2rem;font-size:.8rem" onclick="closeLogoutModal()">Cancel</button>
+            <button class="btn btn-p" style="padding:.45rem 1.2rem;font-size:.8rem;background:#dc2626" onclick="confirmLogout()">Logout</button>
+        </div>
+    </div>
+</div>
+
+<div class="modal-overlay" id="confirm-modal" onclick="if(event.target===this)closeConfirmModal()">
+    <div class="modal" style="max-width:360px;text-align:center;padding:1.5rem">
+        <div style="font-size:2rem;margin-bottom:.6rem" id="confirm-icon">⚠️</div>
+        <h2 style="color:var(--text);font-size:1rem;margin-bottom:.4rem" id="confirm-title"></h2>
+        <p style="color:var(--muted);font-size:.8rem;margin-bottom:1.2rem" id="confirm-msg"></p>
+        <div style="display:flex;gap:.6rem;justify-content:center">
+            <button class="btn btn-s" style="padding:.45rem 1.2rem;font-size:.8rem" onclick="closeConfirmModal()">Cancel</button>
+            <button class="btn btn-p" style="padding:.45rem 1.2rem;font-size:.8rem;background:#dc2626" id="confirm-action-btn" onclick="">Confirm</button>
+        </div>
+    </div>
+</div>
+
+<script>
+let charts={};
+const DC={database:'#a78bfa',batch:'#60a5fa',config:'#a8a29e',testing:'#4ade80',cms:'#c4b5fd',container:'#7dd3fc',tooling:'#fbbf24',general:'#9ca3af'};
+
+// --- Date filter state ---
+let dateFrom='', dateTo='';
+(function initDateFilter(){
+    const d=new Date(); d.setDate(d.getDate()-30);
+    dateFrom=d.toISOString().slice(0,10);
+    dateTo=new Date().toISOString().slice(0,10);
+    document.getElementById('date-from').value=dateFrom;
+    document.getElementById('date-to').value=dateTo;
+    document.querySelectorAll('.dfbtn').forEach(btn=>{
+        btn.onclick=()=>{
+            document.querySelectorAll('.dfbtn').forEach(b=>b.classList.remove('active'));
+            btn.classList.add('active');
+            const days=parseInt(btn.dataset.days);
+            if(days===0){dateFrom='';dateTo='';}
+            else{const f=new Date();f.setDate(f.getDate()-days);dateFrom=f.toISOString().slice(0,10);dateTo=new Date().toISOString().slice(0,10);}
+            document.getElementById('date-from').value=dateFrom;
+            document.getElementById('date-to').value=dateTo;
+            reload();
+        };
+    });
+    document.getElementById('date-from').onchange=function(){
+        dateFrom=this.value;document.querySelectorAll('.dfbtn').forEach(b=>b.classList.remove('active'));reload();
+    };
+    document.getElementById('date-to').onchange=function(){
+        dateTo=this.value;document.querySelectorAll('.dfbtn').forEach(b=>b.classList.remove('active'));reload();
+    };
+})();
+function dateParams(){const p=new URLSearchParams();if(dateFrom)p.set('from',dateFrom);if(dateTo)p.set('to',dateTo);if(viewAsUser)p.set('view_as',viewAsUser);return p.toString();}
+function reload(){if(!dashboardLoaded)return;loadDashboard();const active=document.querySelector('.page.active');if(active){const id=active.id.replace('page-','');if(id==='daily')loadDaily();if(id==='code')loadCode();if(id==='skills')loadSkills();}}
+
+function showPage(p){
+    document.querySelectorAll('.page').forEach(el=>el.classList.remove('active'));
+    document.querySelectorAll('.tab').forEach(el=>el.classList.remove('active'));
+    document.getElementById('page-'+p).classList.add('active');
+    document.querySelectorAll('.tab').forEach(el=>{if(el.textContent.toLowerCase().includes(p))el.classList.add('active');});
+    if(!dashboardLoaded&&(p==='daily'||p==='code'||p==='skills'||p==='achievements'))return;
+    setTimeout(()=>{
+        if(p==='daily')loadDaily();
+        if(p==='code')loadCode();
+        if(p==='skills')loadSkills();
+        if(p==='achievements')loadAchievements();
+        if(p==='team')loadTeam();
+        if(p==='admin')loadAdmin();
+    }, 50);
+}
+
+async function ingest(){} // deprecated — data comes via submit agent now
+
+async function doSearch(){
+    const q=document.getElementById('search-input').value,d=document.getElementById('domain-filter').value;
+    const p=new URLSearchParams();if(q)p.set('q',q);if(d)p.set('domain',d);
+    const r=await fetch('/api/search?'+p).then(r=>r.json());
+    let h='';for(const s of r)h+=`<div class="trow" onclick="showSession(${s.id})"><span>${s.date?new Date(s.date).toLocaleDateString():'—'}</span><span><span class="badge badge-${s.domain}">${s.domain}</span></span><span class="ttitle">${s.title}</span><span></span><span></span><span></span><span></span><span></span></div>`;
+    document.getElementById('timeline').innerHTML=h||'<p style="color:#6b7280">No matches</p>';
+}
+
+// ACHIEVEMENTS
+async function loadAchievements(){
+    const data=await fetch('/api/gamification').then(r=>r.json());
+    // Streaks
+    const streaks=data.streaks||{};
+    let sh='<div class="streak-cards">';
+    const streakMeta={active:{label:'Active',icon:'🔥'},quality:{label:'Quality',icon:'⭐'},zero_loop:{label:'Zero Loops',icon:'🧹'}};
+    for(const[k,v]of Object.entries(streaks)){
+        const m=streakMeta[k]||{label:k,icon:'📊'};
+        sh+=`<div class="streak-card"><span class="fire">${m.icon}</span><span class="num">${v.current}</span><div><div class="lbl">${m.label} streak</div><div class="best">Best: ${v.best} days</div></div></div>`;
+    }
+    sh+='</div>';
+    document.getElementById('streak-bar').innerHTML=sh;
+
+    // Challenge
+    const ch=data.challenge||{};
+    document.getElementById('challenge-box').innerHTML=`<div class="challenge-card"><div class="icon">🎯</div><div><div class="text">${ch.text||'Complete more sessions to unlock challenges.'}</div><div class="sub">Weekly Challenge</div></div></div>`;
+
+    // Badges grid (all possible, locked/unlocked)
+    const allBadges={"sharpshooter":{"icon":"🎯","name":"Sharpshooter","desc":"5 sessions in a row with score >80"},"speed_demon":{"icon":"⚡","name":"Speed Demon","desc":"10 sessions under 3 min with no loops"},"delegator":{"icon":"🤖","name":"Delegator","desc":"Session with >95% autonomy and >30 tool calls"},"clean_coder":{"icon":"🧹","name":"Clean Coder","desc":"20 sessions with zero failure loops"},"polyglot":{"icon":"📚","name":"Polyglot","desc":"Code in 5+ languages in one week"},"streak_master":{"icon":"🔥","name":"Streak Master","desc":"7 consecutive active days"},"architect":{"icon":"🏗️","name":"Architect","desc":"Single prompt drives 50+ autonomous turns"},"skill_builder":{"icon":"🎓","name":"Skill Builder","desc":"Discovered 3+ reusable patterns"},"night_reformed":{"icon":"🌙","name":"Night Owl Reformed","desc":"No late-night sessions for 14 days"},"perfect_week":{"icon":"💯","name":"Perfect Week","desc":"Weekly avg score >85"}};
+    const unlocked=new Set((data.badges||[]).map(b=>b.id));
+    const unlockedMap=Object.fromEntries((data.badges||[]).map(b=>[b.id,b.date]));
+    let bh='<div class="badges-grid">';
+    for(const[id,b]of Object.entries(allBadges)){
+        const isUnlocked=unlocked.has(id);
+        bh+=`<div class="badge-card ${isUnlocked?'':'locked'}"><div class="icon">${b.icon}</div><div class="name">${b.name}</div><div class="desc">${b.desc}</div>${isUnlocked?`<div class="date">Unlocked ${unlockedMap[id]||''}</div>`:''}</div>`;
+    }
+    bh+='</div>';
+    document.getElementById('badges-grid').innerHTML=bh;
+
+    // Show new badges notification
+    if(data.new_badges&&data.new_badges.length){
+        for(const b of data.new_badges){
+            showBadgeModal(b.icon, b.name, b.desc);
+        }
+    }
+}
+
+async function loadDashboard(){
+    const dp=dateParams();
+    const[dash,trends,gam]=await Promise.all([
+        fetch('/api/dashboard?'+dp).then(r=>r.json()),
+        fetch('/api/trends?'+dp).then(r=>r.json()),
+        fetch('/api/gamification?'+dp).then(r=>r.json()),
+    ]);
+    renderSummary(dash.summary);renderTimeline(dash.timeline);renderInsights(dash.insights);renderDomains(dash.domains);renderTrends(trends);
+    // Show streak in status bar
+    const activeStreak=(gam.streaks||{}).active||{current:0};
+    const badgeCount=gam.total_badges||0;
+    document.getElementById('status').textContent=`${dash.summary.total_sessions} session${dash.summary.total_sessions!==1?'s':''} | score ${dash.summary.avg_score}/100 | 🔥${activeStreak.current} | 🏆${badgeCount}/${gam.possible_badges||10}`;
+    // Last sync: most recent session date
+    if(dash.timeline&&dash.timeline.length){
+        const last=new Date(dash.timeline[0].date);
+        const ago=Math.round((Date.now()-last.getTime())/60000);
+        const label=ago<1?'just now':ago<60?ago+'m ago':Math.round(ago/60)+'h ago';
+        document.getElementById('last-sync').textContent='⏱ '+label;
+    }
+}
+
+function refreshDashboard(){loadDashboard();const active=document.querySelector('.page.active');if(active){const id=active.id.replace('page-','');if(id==='daily')loadDaily();if(id==='code')loadCode();if(id==='skills')loadSkills();if(id==='achievements')loadAchievements();if(id==='team')loadTeam();}}
+
+function renderSummary(s){
+    const sc=s.avg_score||0;const scCls=sc>70?'score-high':sc>45?'score-mid':'score-low';
+    const cards=[
+        {l:'Score',v:`<span class="score-badge ${scCls}">${sc}</span>`,s:'/100 avg',tip:'Composite quality score (0-100) based on autonomy, efficiency, no failure loops, and context usage. Higher = better AI collaboration.'},
+        {l:'Sessions',v:s.total_sessions,s:'total',tip:'Total number of AI chat sessions analyzed.'},
+        {l:'Duration',v:fmtDur(s.avg_duration_secs),s:'avg',tip:'Average wall-clock time per session. Shorter sessions with good output = more efficient prompting.'},
+        {l:'Turns',v:(s.avg_turns||0).toFixed(1),s:'avg',tip:'Average number of user messages per session. Fewer turns with same output = clearer instructions.'},
+        {l:'Tools',v:(s.avg_tool_uses||0).toFixed(0),s:'avg',tip:'Average tool calls (file reads, searches, edits) per session. More tools = AI working autonomously rather than guessing.'},
+        {l:'Context',v:(s.avg_context_pct||0).toFixed(0)+'%',s:'avg',tip:'How much of the AI context window is used. Below 50% is healthy. Above 70% risks information loss from compaction.'},
+        {l:'Autonomy',v:((s.avg_autonomy||0)*100).toFixed(0)+'%',s:'avg',tip:'Ratio of AI-driven tool turns vs user messages. Higher = AI works more independently after your instruction.'},
+        {l:'Code',v:fmtChars(s.total_code_chars),s:'total output',tip:'Total characters of code generated across all sessions, detected by language from code blocks.'},
+        {l:'Loops',v:s.total_failure_loops||0,s:s.total_failure_loops>3?'⚠':'✓',tip:'Failure loops: when AI retries the same approach 6+ times without success. Indicates need to intervene and redirect.'},
+    ];
+    document.getElementById('summary-cards').innerHTML=cards.map(c=>`<div class="card"><div class="l">${c.l}<span class="tip" data-tip="${c.tip}">ⓘ</span></div><div class="v">${c.v}</div><div class="s">${c.s}</div></div>`).join('');
+}
+
+function renderTrends(t){
+    if(!t.dates||!t.dates.length){['scoreChart','durChart','toolChart','ctxChart','autoChart'].forEach(id=>{if(charts[id]){charts[id].destroy();delete charts[id];}});return;}
+    const n=Math.min(t.dates.length,40),labels=t.dates.slice(-n);
+    const opts={responsive:true,plugins:{legend:{display:false}},scales:{x:{display:false},y:{beginAtZero:true,ticks:{color:'#6b7280',font:{size:8}}}}};
+    const mk=(id,data,color)=>{if(charts[id])charts[id].destroy();charts[id]=new Chart(document.getElementById(id),{type:'line',data:{labels,datasets:[{data:data.slice(-n),borderColor:color,borderWidth:1.5,fill:false,tension:.3,pointRadius:1.5}]},options:opts});};
+    mk('scoreChart',t.scores||[],'#22c55e');
+    mk('durChart',t.durations.map(d=>d/60),'#3b82f6');
+    mk('toolChart',t.tools,'#a78bfa');
+    mk('ctxChart',t.context,'#f59e0b');
+    mk('autoChart',(t.autonomy||[]).map(a=>a*100),'#ec4899');
+}
+
+function renderTimeline(tl){
+    if(!tl.length){document.getElementById('timeline').innerHTML='<p style="color:#6b7280">No sessions</p>';return;}
+    let h='<div class="trow hdr"><span>Date</span><span>Dom</span><span>Task</span><span>Dur</span><span>Trn</span><span>Tool</span><span>Ctx</span><span>Scr</span></div>';
+    for(const t of tl){
+        const scCls=t.score>70?'score-high':t.score>45?'score-mid':'score-low';
+        const warn=t.loops>0?' ⚠':'';
+        h+=`<div class="trow" onclick="showSession(${t.id})"><span>${t.date?new Date(t.date).toLocaleDateString():'—'}</span><span><span class="badge badge-${t.domain}">${t.domain}</span></span><span class="ttitle">${t.title}${warn}</span><span>${fmtDur(t.duration)}</span><span>${Math.round(t.turns)}</span><span>${Math.round(t.tools)}</span><span>${Math.round(t.context_pct)}%</span><span class="score-badge ${scCls}">${Math.round(t.score)}</span></div>`;
+    }
+    document.getElementById('timeline').innerHTML=h;
+}
+
+function renderInsights(ins){
+    if(!ins.length){document.getElementById('insights').innerHTML='<p style="color:#6b7280">No insights</p>';return;}
+    const w=ins.filter(i=>i.period==='weekly'),s=ins.filter(i=>i.period==='session').slice(0,10);
+    let h='';
+    if(w.length){h+='<div class="sl">Weekly</div>';h+=w.map(i=>`<div class="insight ${i.type}">${i.message}</div>`).join('');}
+    if(s.length){h+='<div class="sl">Recent</div>';h+=s.map(i=>`<div class="insight ${i.type}">${i.message}</div>`).join('');}
+    document.getElementById('insights').innerHTML=h;
+}
+
+function renderDomains(d){
+    if(!d||!Object.keys(d).length)return;
+    const total=Object.values(d).reduce((a,b)=>a+b,0);
+    let bar='';for(const[k,c]of Object.entries(d).sort((a,b)=>b[1]-a[1])){const p=c/total*100;if(p<2)continue;bar+=`<div style="width:${p}%;background:${DC[k]||'#6b7280'}" title="${k}:${c}">${p>8?k:''}</div>`;}
+    document.getElementById('domains').innerHTML=`<div class="domain-bar">${bar}</div>`;
+}
+
+// DAILY
+async function loadDaily(){
+    document.getElementById('daily-table').innerHTML='<p style="color:#6b7280">Loading...</p>';
+    const data=await fetch('/api/daily?'+dateParams()).then(r=>r.json());
+    if(!data.length){document.getElementById('daily-table').innerHTML='<p style="color:#6b7280">No daily data yet.</p>';if(charts.daily){charts.daily.destroy();delete charts.daily;}return;}
+    const labels=data.map(d=>d.date),sessions=data.map(d=>d.sessions),scores=data.map(d=>d.avg_score),code=data.map(d=>d.code_chars/1000);
+    if(charts.daily)charts.daily.destroy();
+    charts.daily=new Chart(document.getElementById('dailyChart'),{type:'bar',data:{labels,datasets:[
+        {label:'Sessions',data:sessions,backgroundColor:'#3b82f680',yAxisID:'y'},
+        {label:'Avg Score',data:scores,type:'line',borderColor:'#22c55e',borderWidth:2,fill:false,tension:.3,pointRadius:2,yAxisID:'y1'},
+    ]},options:{responsive:true,scales:{y:{beginAtZero:true,ticks:{color:'#6b7280'}},y1:{position:'right',beginAtZero:true,max:100,ticks:{color:'#22c55e'}},x:{ticks:{color:'#6b7280',font:{size:8}}}}}});
+    // Summary cards for daily
+    const totalDays=data.length,totalSess=data.reduce((a,d)=>a+d.sessions,0),totalMins=data.reduce((a,d)=>a+d.duration_mins,0);
+    const bestDay=data.reduce((a,d)=>d.avg_score>a.avg_score?d:a,data[0]);
+    const busiestDay=data.reduce((a,d)=>d.sessions>a.sessions?d:a,data[0]);
+    let summary=`<div class="cards" style="margin-bottom:.8rem"><div class="card"><div class="l">Active Days <span class="tip" data-tip="Number of days with at least one AI session.">ⓘ</span></div><div class="v">${totalDays}</div></div><div class="card"><div class="l">Total Time <span class="tip" data-tip="Cumulative AI interaction time across all days.">ⓘ</span></div><div class="v">${(totalMins/60).toFixed(1)}h</div></div><div class="card"><div class="l">Best Day <span class="tip" data-tip="Day with highest average practice score — most effective AI usage.">ⓘ</span></div><div class="v">${bestDay.avg_score}</div><div class="s">${bestDay.date}</div></div><div class="card"><div class="l">Busiest <span class="tip" data-tip="Day with most sessions — highest activity volume.">ⓘ</span></div><div class="v">${busiestDay.sessions} session${busiestDay.sessions>1?'s':''}</div><div class="s">${busiestDay.date}</div></div></div>`;
+    // Table
+    let h=summary+'<div class="trow hdr" style="grid-template-columns:80px 50px 60px 50px 50px 60px 50px"><span>Date</span><span>Sess</span><span>Time</span><span>Turns</span><span>Tools</span><span>Code</span><span>Score</span></div>';
+    for(const d of data.slice(-14).reverse()){
+        const scCls=d.avg_score>70?'score-high':d.avg_score>45?'score-mid':'score-low';
+        h+=`<div class="trow" style="grid-template-columns:80px 50px 60px 50px 50px 60px 50px;cursor:default"><span>${d.date}</span><span>${d.sessions}</span><span>${d.duration_mins}m</span><span>${d.turns}</span><span>${d.tools}</span><span>${fmtChars(d.code_chars)}</span><span class="score-badge ${scCls}">${d.avg_score}</span></div>`;
+    }
+    document.getElementById('daily-table').innerHTML=h;
+}
+
+// CODE
+async function loadCode(){
+    document.getElementById('code-cards').innerHTML='<p style="color:#6b7280">Loading...</p>';
+    const data=await fetch('/api/code-stats?'+dateParams()).then(r=>r.json());
+    const langs=Object.entries(data.by_language||{});
+    const doms=Object.entries(data.by_domain||{});
+    const models=Object.entries(data.by_model||{});
+    // Cards
+    let cardsHtml=`<div class="card"><div class="l">Total Code <span class="tip" data-tip="Total characters of code generated by AI across all sessions. Includes all languages detected in code blocks.">ⓘ</span></div><div class="v">${fmtChars(data.total_chars)}</div><div class="s">chars generated</div></div>`;
+    cardsHtml+=`<div class="card"><div class="l">Languages <span class="tip" data-tip="Number of distinct programming languages detected in AI-generated code blocks.">ⓘ</span></div><div class="v">${langs.length}</div><div class="s">detected</div></div>`;
+    if(langs.length){cardsHtml+=`<div class="card"><div class="l">Top Language <span class="tip" data-tip="The language with the most AI-generated code output by character count.">ⓘ</span></div><div class="v">${langs[0][0]}</div><div class="s">${fmtChars(langs[0][1])}</div></div>`;}
+    if(models.length){cardsHtml+=`<div class="card"><div class="l">Top Model <span class="tip" data-tip="The AI model that produced the most code output.">ⓘ</span></div><div class="v">${models[0][0].split('-').slice(-2).join('-')}</div><div class="s">${fmtChars(models[0][1])}</div></div>`;}
+    document.getElementById('code-cards').innerHTML=cardsHtml;
+    // Charts
+    if(langs.length){
+        if(charts.lang)charts.lang.destroy();
+        charts.lang=new Chart(document.getElementById('langChart'),{type:'doughnut',data:{labels:langs.map(l=>l[0]),datasets:[{data:langs.map(l=>l[1]),backgroundColor:['#3b82f6','#22c55e','#f59e0b','#a78bfa','#ec4899','#6b7280','#14b8a6','#f97316','#06b6d4','#84cc16']}]},options:{responsive:true,plugins:{legend:{position:'right',labels:{color:'#9ca3af',font:{size:10}}}}}});
+    } else {if(charts.lang){charts.lang.destroy();delete charts.lang;}}
+    if(doms.length){
+        if(charts.codeDom)charts.codeDom.destroy();
+        charts.codeDom=new Chart(document.getElementById('codeDomainChart'),{type:'doughnut',data:{labels:doms.map(d=>d[0]),datasets:[{data:doms.map(d=>d[1]),backgroundColor:doms.map(d=>DC[d[0]]||'#6b7280')}]},options:{responsive:true,plugins:{legend:{position:'right',labels:{color:'#9ca3af',font:{size:10}}}}}});
+    } else {if(charts.codeDom){charts.codeDom.destroy();delete charts.codeDom;}}
+}
+
+// SKILLS
+async function loadSkills(){
+    document.getElementById('skills-list').innerHTML='<p style="color:#6b7280">Analyzing prompts...</p>';
+    const data=await fetch('/api/skills?'+dateParams()).then(r=>r.json());
+    if(!data.length){document.getElementById('skills-list').innerHTML='<p style="color:#6b7280">No repeated patterns found yet. Keep using the AI — patterns emerge after 20+ sessions with similar tasks.</p>';return;}
+    let h=`<p style="font-size:.75rem;color:#9ca3af;margin-bottom:.8rem">These prompts appear repeatedly across sessions. Consider turning them into reusable commands, templates, or agent instructions.</p>`;
+    for(const sk of data){
+        const scCls=sk.count>5?'score-high':sk.count>3?'score-mid':'score-low';
+        h+=`<div class="skill-item"><span class="score-badge ${scCls}" style="margin-right:.4rem">${sk.count}x</span><span class="badge badge-${sk.domain}" style="margin-right:.4rem">${sk.domain}</span>${sk.pattern}</div>`;
+    }
+    document.getElementById('skills-list').innerHTML=h;
+}
+
+// SESSION DETAIL
+async function showSession(id){
+    const data=await fetch(`/api/session/${id}`).then(r=>r.json());
+    document.getElementById('modal-title').textContent=data.title||'Session';
+    let h=`<p style="font-size:.7rem;color:#6b7280;margin-bottom:.6rem">${data.domain||''} · ${data.model||''} · ${data.cwd||''}</p>`;
+    // Metrics grid
+    h+='<div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(130px,1fr));gap:.3rem;margin-bottom:.8rem">';
+    for(const[k,v]of Object.entries(data.metrics||{})){h+=`<div style="font-size:.68rem"><span style="color:#6b7280">${k.replace(/_/g,' ')}:</span> ${typeof v==='number'?(v%1?v.toFixed(2):v):v}</div>`;}
+    h+='</div>';
+    // Anti-patterns
+    if(data.anti_patterns&&data.anti_patterns.length){
+        h+='<div class="sl">Rules Triggered ('+data.anti_patterns.length+')</div>';
+        for(const a of data.anti_patterns){h+=`<div class="insight ${a.type}"><strong>[${a.rule}]</strong> ${a.msg}</div>`;}
+    }
+    // Turns
+    if(data.turns&&data.turns.length){
+        h+=`<div class="sl">Turns (${data.turns.length})</div><div style="max-height:250px;overflow-y:auto">`;
+        for(const t of data.turns){h+=`<div class="turn-item ${t.is_tool?'tool':'user'}"><span class="seq">#${t.seq}</span><span class="type">${t.is_tool?'🔧':'💬'}</span><span>${t.tool_name||t.prompt_preview||''}</span></div>`;}
+        h+='</div>';
+    }
+    document.getElementById('modal-content').innerHTML=h;
+    document.getElementById('modal').classList.add('active');
+}
+
+function closeModal(){document.getElementById('modal').classList.remove('active');}
+function fmtDur(s){if(!s||s<60)return Math.round(s||0)+'s';if(s<3600)return Math.round(s/60)+'m';return(s/3600).toFixed(1)+'h';}
+function fmtChars(c){if(!c)return'0';if(c<1000)return c+'';if(c<1000000)return(c/1000).toFixed(1)+'K';return(c/1000000).toFixed(1)+'M';}
+
+// --- Role-based UI ---
+let currentRole='',currentApiKey='',viewAsUser='';
+let dashboardLoaded=false;
+async function loadUserInfo(){
+    try{
+        const r=await fetch('/api/auth/me');
+        if(r.status===401){window.location.href='/login';return;}
+        const data=await r.json();
+        currentRole=data.role;
+        currentApiKey=data.api_key||'';
+        document.getElementById('user-info').textContent=`${data.username} (${data.role})`;
+        if(data.role==='admin'){
+            document.getElementById('tab-team').style.display='';
+            document.getElementById('tab-admin').style.display='';
+            loadViewAsOptions();
+            // Don't load dashboard yet — wait for view selection
+            if(!dashboardLoaded){showPlaceholder();}
+        }
+        if(data.role==='manager'){
+            document.getElementById('tab-team').style.display='';
+            loadViewAsOptions();
+            if(!dashboardLoaded){showPlaceholder();}
+        }
+        if(currentApiKey)document.getElementById('copy-key-btn').style.display='';
+        // Load dashboard immediately for regular users
+        if(data.role==='user'){loadDashboard();dashboardLoaded=true;}
+    }catch(e){window.location.href='/login';}
+}
+loadUserInfo();
+
+function showPlaceholder(){
+    document.getElementById('status').textContent='';
+    document.getElementById('summary-cards').innerHTML='<div class="card" style="grid-column:1/-1;text-align:center;padding:2rem"><div class="v" style="font-size:1rem;color:var(--muted)">Select a view (All users, Team, or User) to load data</div></div>';
+    document.getElementById('timeline').innerHTML='';
+    document.getElementById('insights').innerHTML='';
+    document.getElementById('domains').innerHTML='';
+    // Destroy all chart instances
+    Object.keys(charts).forEach(k=>{if(charts[k]){charts[k].destroy();delete charts[k];}});
+    // Clear chart canvases
+    ['scoreChart','durChart','toolChart','ctxChart','autoChart'].forEach(id=>{const c=document.getElementById(id);if(c){const ctx=c.getContext('2d');ctx.clearRect(0,0,c.width,c.height);}});
+}
+
+async function loadViewAsOptions(){
+    const sel=document.getElementById('view-as');
+    sel.style.display='';
+    sel.innerHTML='<option value="" disabled selected>Select view...</option>';
+    if(currentRole==='admin'){
+        const r=await fetch('/api/admin/teams');
+        if(r.ok){const teams=await r.json();for(const t of teams){sel.innerHTML+=`<option value="team:${t.name}">📁 ${t.name} (${t.user_count})</option>`;}}
+        const r2=await fetch('/api/admin/users');
+        if(r2.ok){const users=await r2.json();for(const u of users){if(u.role==='user')sel.innerHTML+=`<option value="user:${u.id}">👤 ${u.username}</option>`;}}
+    } else {
+        // Manager: show all teams + all users
+        const tr=await fetch('/api/manager/teams');
+        if(tr.ok){const teams=await tr.json();for(const t of teams){sel.innerHTML+=`<option value="team:${t.name}">📁 ${t.name} (${t.user_count})</option>`;}}
+        const r=await fetch('/api/manager/users');
+        if(r.ok){const users=await r.json();
+            for(const u of users){sel.innerHTML+=`<option value="user:${u.id}">👤 ${u.username}</option>`;}
+        }
+    }
+}
+
+function onViewAsChange(){
+    viewAsUser=document.getElementById('view-as').value;
+    dashboardLoaded=true;
+    showPlaceholder();
+    refreshDashboard();
+}
+
+function copyApiKey(){
+    const text=currentApiKey;
+    if(navigator.clipboard&&window.isSecureContext){
+        navigator.clipboard.writeText(text).then(()=>showCopyOk());
+    }else{
+        const ta=document.createElement('textarea');
+        ta.value=text;ta.style.position='fixed';ta.style.opacity='0';
+        document.body.appendChild(ta);ta.select();document.execCommand('copy');
+        document.body.removeChild(ta);showCopyOk();
+    }
+}
+function showCopyOk(){
+    const btn=document.getElementById('copy-key-btn');
+    btn.textContent='✓';btn.style.color='#4ade80';
+    setTimeout(()=>{btn.textContent='🔑';btn.style.color='';},1500);
+}
+
+async function doLogout(){document.getElementById('logout-modal').classList.add('active');}
+function closeLogoutModal(){document.getElementById('logout-modal').classList.remove('active');}
+async function confirmLogout(){await fetch('/api/auth/logout',{method:'POST'});window.location.href='/login';}
+
+function showBadgeModal(icon,name,desc){document.getElementById('badge-modal-icon').textContent=icon;document.getElementById('badge-modal-name').textContent=name;document.getElementById('badge-modal-desc').textContent=desc;document.getElementById('badge-modal').classList.add('active');}
+function closeBadgeModal(){document.getElementById('badge-modal').classList.remove('active');}
+
+function closeConfirmModal(){document.getElementById('confirm-modal').classList.remove('active');}
+function confirmToggleUser(userId,username,activate){
+    document.getElementById('confirm-icon').textContent=activate?'✅':'🗑️';
+    document.getElementById('confirm-title').textContent=activate?'Activate User':'Deactivate User';
+    document.getElementById('confirm-msg').textContent=activate
+        ?`Reactivate user "${username}"? They will be able to login and submit data again.`
+        :`Deactivate user "${username}"? They will no longer be able to login or submit data.`;
+    const btn=document.getElementById('confirm-action-btn');
+    btn.textContent=activate?'Activate':'Deactivate';
+    btn.style.background=activate?'#16a34a':'#dc2626';
+    btn.onclick=async function(){
+        await fetch(`/api/admin/users/${userId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({is_active:activate})});
+        closeConfirmModal();loadAdmin();
+    };
+    document.getElementById('confirm-modal').classList.add('active');
+}
+
+function confirmResetPassword(userId,username){
+    document.getElementById('confirm-icon').textContent='🔑';
+    document.getElementById('confirm-title').textContent='Reset Password';
+    document.getElementById('confirm-msg').innerHTML=`Reset password for "${username}"?<br><br><input type="password" id="reset-pw-input" placeholder="New temp password" value="changeme" style="background:#0f1419;border:1px solid #2d3748;color:#e7e9ea;padding:.4rem .6rem;border-radius:5px;font-size:.8rem;width:100%"><br><small style="color:#6b7280">User will be forced to change it on next login.</small>`;
+    const btn=document.getElementById('confirm-action-btn');
+    btn.textContent='Reset';
+    btn.style.background='#d97706';
+    btn.onclick=async function(){
+        const pw=document.getElementById('reset-pw-input').value||'changeme';
+        await fetch(`/api/admin/users/${userId}`,{method:'PUT',headers:{'Content-Type':'application/json'},body:JSON.stringify({reset_password:pw})});
+        closeConfirmModal();loadAdmin();
+    };
+    document.getElementById('confirm-modal').classList.add('active');
+}
+
+// --- Team Page ---
+async function loadTeam(){
+    document.getElementById('team-add-user-panel').style.display=currentRole==='admin'?'none':'';
+    // Populate team selector
+    const teamSel=document.getElementById('new-team-user-team');
+    const teams=await fetch('/api/manager/teams').then(r=>r.json());
+    teamSel.innerHTML=teams.map(t=>`<option value="${t.id}">${t.name}</option>`).join('');
+
+    // Apply team filter from dropdown if selected
+    const teamFilter=viewAsUser&&viewAsUser.startsWith('team:')?'?team='+encodeURIComponent(viewAsUser.split(':')[1]):'';
+
+    const resp=await fetch('/api/manager/users'+teamFilter);
+    const r=resp.ok?await resp.json():[];
+    let h='<div class="trow hdr" style="grid-template-columns:1fr 80px 60px 60px"><span>User</span><span>Team</span><span>Sessions</span><span>Score</span></div>';
+    for(const u of (Array.isArray(r)?r:[])){
+        const scCls=u.avg_score>70?'score-high':u.avg_score>45?'score-mid':'score-low';
+        h+=`<div class="trow" style="grid-template-columns:1fr 80px 60px 60px;cursor:pointer" onclick="showUserDetail(${u.id})"><span>${u.username}</span><span>${u.team||'—'}</span><span>${u.sessions}</span><span class="score-badge ${scCls}">${u.avg_score}</span></div>`;
+    }
+    document.getElementById('team-users-list').innerHTML=h||'<p style="color:#6b7280">No team members</p>';
+
+    const agg=await fetch('/api/manager/team'+teamFilter).then(r=>r.json());
+    const s=agg.summary||{};
+    document.getElementById('team-summary-cards').innerHTML=`
+        <div class="card"><div class="l">Team Members</div><div class="v">${s.total_users||0}</div></div>
+        <div class="card"><div class="l">Total Sessions</div><div class="v">${s.total_sessions||0}</div></div>
+        <div class="card"><div class="l">Avg Score</div><div class="v"><span class="score-badge ${(s.avg_score||0)>70?'score-high':'score-mid'}">${s.avg_score||0}</span></div></div>
+        <div class="card"><div class="l">Failure Loops</div><div class="v">${s.total_failure_loops||0}</div></div>`;
+}
+
+async function createTeamUser(){
+    const username=document.getElementById('new-team-user').value.trim();
+    const password=document.getElementById('new-team-user-pw').value||'changeme';
+    const team_id=document.getElementById('new-team-user-team').value;
+    if(!username){return;}
+    const r=await fetch('/api/manager/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,password,team_id:parseInt(team_id)})});
+    const data=await r.json();
+    const el=document.getElementById('team-user-result');
+    if(r.ok){el.textContent=`✓ Created ${data.username} (API key: ${data.api_key})`;el.style.color='#4ade80';loadTeam();loadViewAsOptions();}
+    else{el.textContent=`✗ ${data.error}`;el.style.color='#f87171';}
+}
+
+async function showUserDetail(userId){
+    const data=await fetch(`/api/manager/user/${userId}?${dateParams()}`).then(r=>r.json());
+    document.getElementById('modal-title').textContent=`${data.user.username} — ${data.user.team||'No team'}`;
+    let h=`<div class="cards" style="margin-bottom:.8rem"><div class="card"><div class="l">Sessions</div><div class="v">${data.total_sessions}</div></div><div class="card"><div class="l">Avg Score</div><div class="v">${data.avg_score}</div></div></div>`;
+    if(data.timeline&&data.timeline.length){
+        h+='<div class="sl">Recent Sessions</div>';
+        for(const t of data.timeline.slice(0,15)){
+            const scCls=t.score>70?'score-high':t.score>45?'score-mid':'score-low';
+            h+=`<div style="font-size:.72rem;padding:.2rem 0;border-bottom:1px solid #1f2937;display:flex;gap:.5rem"><span style="color:var(--muted)">${t.date?new Date(t.date).toLocaleDateString():''}</span><span class="badge badge-${t.domain}">${t.domain}</span><span style="flex:1">${t.title}</span><span class="score-badge ${scCls}">${Math.round(t.score)}</span></div>`;
+        }
+    }
+    document.getElementById('modal-content').innerHTML=h;
+    document.getElementById('modal').classList.add('active');
+}
+
+// --- Admin Page ---
+async function loadAdmin(){
+    // Teams
+    const teams=await fetch('/api/admin/teams').then(r=>r.json());
+    let th='';
+    for(const t of teams){th+=`<div style="font-size:.75rem;padding:.3rem 0;border-bottom:1px solid #1f2937">${t.name} <span style="color:var(--muted)">(${t.user_count} users)</span></div>`;}
+    document.getElementById('admin-teams-list').innerHTML=th||'<p style="color:#6b7280">No teams</p>';
+
+    // Team dropdown
+    let opts='<option value="">No team</option>';
+    for(const t of teams){opts+=`<option value="${t.id}">${t.name}</option>`;}
+    document.getElementById('admin-new-team').innerHTML=opts;
+
+    // Team filter dropdown
+    const teamFilterSel=document.getElementById('admin-filter-team');
+    teamFilterSel.innerHTML='<option value="">All teams</option>'+teams.map(t=>`<option value="${t.name}">${t.name}</option>`).join('');
+
+    // Users
+    filterAdminUsers();
+
+    // Audit
+    const logs=await fetch('/api/admin/audit').then(r=>r.json());
+    let lh='';
+    for(const l of logs.slice(0,30)){
+        lh+=`<div style="font-size:.7rem;padding:.2rem 0;border-bottom:1px solid #1f2937"><span style="color:var(--muted)">${l.date?new Date(l.date).toLocaleString():''}</span> <strong>${l.action}</strong> ${l.detail||''}</div>`;
+    }
+    document.getElementById('admin-audit-log').innerHTML=lh||'<p style="color:#6b7280">No audit entries</p>';
+}
+
+function filterAdminUsers(){
+    const fUser=(document.getElementById('admin-filter-user').value||'').trim();
+    const fRole=document.getElementById('admin-filter-role').value;
+    const fTeam=document.getElementById('admin-filter-team').value;
+    const fActive=document.getElementById('admin-filter-active').value;
+    const p=new URLSearchParams();
+    if(fUser)p.set('username',fUser);
+    if(fRole)p.set('role',fRole);
+    if(fTeam)p.set('team',fTeam);
+    if(fActive)p.set('active',fActive);
+    fetch('/api/admin/users?'+p.toString()).then(r=>r.json()).then(users=>{
+        let uh='<div class="trow hdr" style="grid-template-columns:1fr 70px 80px 50px 1fr 70px"><span>Username</span><span>Role</span><span>Team</span><span>Active</span><span>API Key (token)</span><span>Actions</span></div>';
+        for(const u of users){
+            let actions='';
+            if(u.role!=='admin'){
+                if(u.is_active){actions+=`<button class="btn btn-s" style="background:#dc2626;font-size:.6rem;padding:.2rem .3rem" onclick="confirmToggleUser(${u.id},'${u.username}',false)" title="Deactivate">✕</button>`;}
+                else{actions+=`<button class="btn btn-s" style="background:#16a34a;font-size:.6rem;padding:.2rem .3rem" onclick="confirmToggleUser(${u.id},'${u.username}',true)" title="Activate">✓</button>`;}
+                actions+=` <button class="btn btn-s" style="background:#d97706;font-size:.6rem;padding:.2rem .3rem" onclick="confirmResetPassword(${u.id},'${u.username}')" title="Reset password">🔑</button>`;
+            }
+            uh+=`<div class="trow" style="grid-template-columns:1fr 70px 80px 50px 1fr 70px;cursor:default"><span>${u.username}</span><span>${u.role}</span><span>${u.team_name||'—'}</span><span>${u.is_active?'✓':'✗'}</span><span style="font-size:.6rem;color:var(--muted);word-break:break-all;user-select:all">${u.api_key||''}</span><span>${actions}</span></div>`;
+        }
+        document.getElementById('admin-users-list').innerHTML=uh;
+    });
+}
+
+async function createTeam(){
+    const name=document.getElementById('new-team-name').value.trim();
+    if(!name)return;
+    await fetch('/api/admin/teams',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({name})});
+    document.getElementById('new-team-name').value='';
+    loadAdmin();
+}
+
+async function adminCreateUser(){
+    const username=document.getElementById('admin-new-user').value.trim();
+    const role=document.getElementById('admin-new-role').value;
+    const team_id=document.getElementById('admin-new-team').value||null;
+    const password=document.getElementById('admin-new-pw').value||'changeme';
+    if(!username)return;
+    const r=await fetch('/api/admin/users',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({username,role,team_id:team_id?parseInt(team_id):null,password})});
+    const data=await r.json();
+    const el=document.getElementById('admin-user-result');
+    if(r.ok){el.textContent=`✓ Created ${data.username} (key: ${data.api_key})`;el.style.color='#4ade80';document.getElementById('admin-new-user').value='';loadAdmin();}
+    else{el.textContent=`✗ ${data.error}`;el.style.color='#f87171';}
+}
+</script>
+</body>
+</html>
