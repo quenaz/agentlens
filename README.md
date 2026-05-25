@@ -152,4 +152,4 @@ Then restart and log in with any password — it will force a password change.
 
 ## License
 
-Internal / personal project.
+MIT License
